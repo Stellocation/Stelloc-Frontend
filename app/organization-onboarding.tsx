@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import { offlineMessage } from "./reliability";
 
 const apiUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://127.0.0.1:3000";
 type Role = "requester" | "approver" | "organization_admin";
@@ -18,6 +19,7 @@ export function OrganizationOnboarding() {
     event.preventDefault();
     if (!token || !organizationId || !name || !stellarAddress)
       return setMessage("Please complete every field. Your connection code is only kept while this page is open.");
+    if (typeof navigator !== "undefined" && !navigator.onLine) return setMessage(offlineMessage());
     setSaving(true);
     try {
       const headers = { "content-type": "application/json", authorization: `Bearer ${token}`, "x-stelloc-organization-id": organizationId };
