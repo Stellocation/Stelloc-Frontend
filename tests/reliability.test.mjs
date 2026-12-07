@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const wallet = readFileSync("app/wallet.ts", "utf8");
+const apiClient = readFileSync("app/api-client.ts", "utf8");
 const allocation = readFileSync("app/allocation-form.tsx", "utf8");
 const funding = readFileSync("app/funding-form.tsx", "utf8");
 const payment = readFileSync("app/payment-workflow.tsx", "utf8");
@@ -9,8 +10,11 @@ const serviceWorker = readFileSync("public/sw.js", "utf8");
 
 test("backend receives reproducible idempotency key and duplicate in-flight POSTs are combined", () => {
   assert.match(wallet, /stableSubmissionKey\(signedTransactionXdr\)/);
-  assert.match(wallet, /inFlight\.get\(idempotencyKey\)/);
-  assert.match(wallet, /"idempotency-key": idempotencyKey/);
+  assert.match(wallet, /\.get\(idempotencyKey\)/);
+  assert.match(wallet, /\.set\(idempotencyKey, submission\)/);
+  assert.match(wallet, /submitTransaction\(signedTransactionXdr, idempotencyKey\)/);
+  assert.match(apiClient, /"idempotency-key": key/);
+  assert.match(apiClient, /requestJsonWithKey\(signedTransactionXdr, idempotencyKey\)/);
 });
 test("allocation funding and payment drafts have local persistence but no secret form fields", () => {
   assert.match(allocation, /localStorage\.setItem\(DRAFT_KEY/);
