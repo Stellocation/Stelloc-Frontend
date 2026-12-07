@@ -9,11 +9,13 @@ import { PaymentWorkflow } from "./payment-workflow";
 import { WalletButton } from "./wallet-button";
 import { ConnectionStatus } from "./connection-status";
 import { AnalyticsConsent } from "./consent";
+import { ServiceWorkerRegistration } from "./service-worker";
 
 export default function Home() {
   const [account, setAccount] = useState<string>();
   const [allocationId, setAllocationId] = useState<string>();
   return <main id="main-content">
+    <ServiceWorkerRegistration />
     <a className="skip-link" href="#allocation-workspace">Skip to allocation workspace</a>
     <header><a className="brand" href="#top">✦ STELLOC <small>purpose-bound money</small></a><nav aria-label="Main navigation"><a href="#allocation-workspace">Create allocation</a><a href="#spend">Spend safely</a><a href="#records">Check records</a></nav>{account ? <button onClick={() => setAccount(undefined)}>Wallet connected · {account.slice(0, 6)}…{account.slice(-4)}</button> : <WalletButton onConnected={setAccount} />}</header>
     <section id="top" className="mast"><div className="mast-copy"><p className="kicker">STELLAR TESTNET · ALLOCATION-FIRST TREASURY</p><h1>Give every fund <i>one job.</i></h1><p className="lead">Create a protected allocation for school meals, clinic care, or a public programme. The rules travel with the money, so it can only be spent for that purpose.</p><a className="action-link" href="#allocation-workspace">Create a protected allocation</a></div><article className="allocation-preview" aria-label="How a protected allocation works"><p className="kicker">EXAMPLE ALLOCATION</p><h2>Community clinic care</h2><dl><div><dt>Purpose</dt><dd>Approved clinic supplies</dd></div><div><dt>Can pay</dt><dd>Only permitted recipients</dd></div><div><dt>Needs</dt><dd>A different person to approve</dd></div></dl><p className="contract-note">Rules are enforced by the Stellar smart contract—not merely by a label in the app.</p></article></section>

@@ -6,7 +6,7 @@ export function AnalyticsConsent() {
   useEffect(() => {
     try {
       const previous = localStorage.getItem("stelloc:analytics-consent");
-      if (previous === "yes" || previous === "no") setChoice(previous);
+      if (previous === "yes" || previous === "no") queueMicrotask(() => setChoice(previous));
     } catch { /* storage blocked */ }
   }, []);
   function choose(value: "yes" | "no") {

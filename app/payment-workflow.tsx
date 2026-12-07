@@ -13,10 +13,12 @@ export function PaymentWorkflow({ account, allocationId }: { account?: string; a
   const [paymentId, setPaymentId] = useState("1"); const [recipient, setRecipient] = useState(""); const [amount, setAmount] = useState(""); const [referenceHex, setReferenceHex] = useState(""); const [notice, setNotice] = useState<string>(); const [draft, setDraft] = useState<Draft>();
   useEffect(() => {
     const saved = loadDraft<Record<string, string>>("payment", {});
-    if (saved.paymentId) setPaymentId(saved.paymentId);
-    if (saved.recipient) setRecipient(saved.recipient);
-    if (saved.amount) setAmount(saved.amount);
-    if (saved.referenceHex) setReferenceHex(saved.referenceHex);
+    queueMicrotask(() => {
+      if (saved.paymentId) setPaymentId(saved.paymentId);
+      if (saved.recipient) setRecipient(saved.recipient);
+      if (saved.amount) setAmount(saved.amount);
+      if (saved.referenceHex) setReferenceHex(saved.referenceHex);
+    });
   }, []);
   useEffect(() => { saveDraft("payment", { paymentId, recipient, amount, referenceHex }); }, [paymentId, recipient, amount, referenceHex]);
   async function prepare(action: Action) {

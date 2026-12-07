@@ -1,6 +1,6 @@
 # Frontend quality gates
 
-The CI workflow runs Node built-in test checks, ESLint, Next.js build, a deterministic static-asset budget, and Chromium Playwright flows on desktop and mobile.
+The CI workflow runs Node built-in tests, ESLint, Next.js build, a deterministic static-asset budget, and Chromium Playwright flows on desktop and mobile.
 
 ## Commands
 - `npm ci`
@@ -11,12 +11,12 @@ The CI workflow runs Node built-in test checks, ESLint, Next.js build, a determi
 - `npm install --no-save @playwright/test && npx playwright install chromium && npm run test:e2e`
 
 ## Thresholds
-- Static bundled JavaScript: <=650 KiB gzip across all files under `.next/static`. This is a conservative artifact-level guard, **not** a measurement of per-page transferred JS.
-- Static image payload: <=100 KiB under `.next/static`.
-- E2E: every browser test must pass on desktop and mobile; failures retain screenshots, video and traces.
-- Browser layout smoke test: no full-page horizontal overflow. Fixed visual screenshots are attached to Playwright reports, but **pixel-diff snapshot baselines have not been established**.
-- LCP target <=2.5 s at the 75th percentile and CLS <=0.1; collect these with real-user monitoring or a calibrated Lighthouse profile before claiming they pass. The build budget alone does not measure LCP or CLS.
-- Node `tests/*.test.mjs` are source-level guard tests. They do **not** replace React component tests with a DOM renderer.
+- Static bundled JavaScript: <=650 KiB gzip across all files under `.next/static`. This guards build size, not per-page transfer.
+- Static images: <=100 KiB under `.next/static`.
+- E2E: all Chromium tests must pass on desktop and mobile; failures retain screenshots, video and traces. CI uses a production build and mocked Testnet API.
+- Layout smoke test: no full-page horizontal overflow; screenshots are attached to reports. Pixel-diff snapshot baselines have **not** been established.
+- LCP target <=2.5 s (p75) and CLS <=0.1. Measure these separately with Lighthouse or real-user monitoring before claiming they pass.
+- Node `tests/*.test.mjs` verify source-level safeguards; real React DOM unit and integration coverage is **not yet implemented**.
 
-## Controlled Testnet E2E
-The browser routes backend API calls into deterministic mocked responses. No private keys, real credentials, wallet signing or real transfers are performed. Before a release, confirm against a dedicated Testnet backend instance and non-funded test accounts.
+## Testnet E2E
+The browser routes backend API calls into deterministic mocked responses. No private keys, real credentials, wallet signing or real transfers are performed. Validate against a controlled backend before a release.
