@@ -18,3 +18,19 @@ jobs:
       - run: npm test
       - run: npm run lint
       - run: npm run build
+      - name: Install headless Chromium
+        run: |
+          npm install --no-save --ignore-scripts playwright @axe-core/playwright
+          npx playwright install --with-deps chromium --only-shell
+      - name: Verify mobile and desktop routes
+        run: |
+          npm run start -- --port 3001 > /tmp/stelloc-next.log 2>&1 &
+          echo $! > /tmp/stelloc-next.pid
+          for attempt in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3001/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/verify-responsive.mjs
+
+      - name: Automated WCAG, keyboard and privacy smoke checks
+        run: npm run test:a11y
