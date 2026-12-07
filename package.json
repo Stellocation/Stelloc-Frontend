@@ -12,7 +12,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "playwright test",
-    "budget": "node scripts/performance-budget.mjs"
+    "budget": "node scripts/performance-budget.mjs",
+    "test:coverage": "node --experimental-strip-types --experimental-test-coverage --test-coverage-include=app/allocation-registry.ts --test-coverage-include=app/notification-store.ts --test-coverage-lines=65 --test tests/*.test.mjs"
   },
   "engines": {
     "node": ">=22"

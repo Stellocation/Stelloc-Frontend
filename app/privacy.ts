@@ -1,5 +1,5 @@
 /** Client-side protection against sending connection credentials into logs and analytics. */
-const sensitiveKey = /authorization|access.?token|secret|connection.?code|password|signed.*xdr|private.?key|wallet|stellar.?address|public.?key/i;
+const sensitiveKey = /authorization|access.?token|secret|connection.?code|password|xdr|private.?key|wallet|stellar.?address|public.?key/i;
 export function redactForTelemetry(input: unknown): unknown {
   if (Array.isArray(input)) return input.map(redactForTelemetry);
   if (input && typeof input === "object") {
@@ -8,7 +8,7 @@ export function redactForTelemetry(input: unknown): unknown {
   }
   if (typeof input === "string") {
     return input.replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]")
-      .replace(/\bG[A-Z2-7]{55}\b/g, "[REDACTED_ADDRESS]");
+      .replace(/\b[GC][A-Z2-7]{55}\b/g, "[REDACTED_ADDRESS]");
   }
   return input;
 }

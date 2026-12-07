@@ -1,22 +1,16 @@
-# Frontend quality gates
+# Frontend reliability, browser tests and quality gates
 
-The CI workflow runs Node built-in tests, ESLint, Next.js build, a deterministic static-asset budget, and Chromium Playwright flows on desktop and mobile.
+Run locally with Node 24: `npm ci`, `npm run test:coverage`, `npm run lint`, `npm run build && npm run budget`, then `npm install --no-save @playwright/test && npx playwright install chromium && npm run test:e2e`.
 
-## Commands
-- `npm ci`
-- `npm run test:unit`
-- `npm run lint`
-- `npm run build`
-- `npm run budget`
-- `npm install --no-save @playwright/test && npx playwright install chromium && npm run test:e2e`
+## Required CI gates
+- Windows and Ubuntu: native Node unit tests, minimum **65% covered lines** of the selected critical local-state modules (`allocation-registry.ts`, `notification-store.ts`), lint, production build and asset-budget checks. Raise coverage as more modules receive tests.
+- Static JavaScript aggregate <= **650 KiB gzip** and static image bytes <= **100 KiB**, enforced by `scripts/performance-budget.mjs`.
+- Chromium desktop and mobile: simulated Testnet onboarding, wallet failures, allocation review, funding, approval, records and draft recovery.
+- Production response-header check against the locally served build. Live deployment headers require verification after deployment.
+- CI lab **LCP <=4,000ms**, **CLS <=0.1**. Production field target **p75 LCP <=2,500ms**, CLS <=0.1; lab performance does not certify field p75.
+- Playwright visual PNG snapshots for overview, create-allocation and payments on mobile and desktop. Initial reference PNGs are captured and committed once on this branch. Subsequent pushes and pull requests compare with tracked baselines. Reviewers must review any baseline creation or intentional update.
+- Browser failures retain screenshots and traces as CI artifacts.
 
-## Thresholds
-- Static bundled JavaScript: <=650 KiB gzip across all files under `.next/static`. This guards build size, not per-page transfer.
-- Static images: <=100 KiB under `.next/static`.
-- E2E: all Chromium tests must pass on desktop and mobile; failures retain screenshots, video and traces. CI uses a production build and mocked Testnet API.
-- Layout smoke test: no full-page horizontal overflow; screenshots are attached to reports. Pixel-diff snapshot baselines have **not** been established.
-- LCP target <=2.5 s (p75) and CLS <=0.1. Measure these separately with Lighthouse or real-user monitoring before claiming they pass.
-- Node `tests/*.test.mjs` verify source-level safeguards; real React DOM unit and integration coverage is **not yet implemented**.
+`@playwright/test` is provisioned only in the browser-test job, not production dependencies. E2E files and Playwright configuration are excluded from the Next.js TypeScript build to avoid browser tooling type errors.
 
-## Testnet E2E
-The browser routes backend API calls into deterministic mocked responses. No private keys, real credentials, wallet signing or real transfers are performed. Validate against a controlled backend before a release.
+No live credentials, real Testnet funds or actual wallet signatures are used. Validate real backend contract integration and live deployed security headers separately.

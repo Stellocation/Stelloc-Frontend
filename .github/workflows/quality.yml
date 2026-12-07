@@ -2,9 +2,14 @@ name: Quality and browser checks
 on:
   pull_request:
   push:
+
 jobs:
   unit-and-budget:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -12,12 +17,15 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: npm run test:unit
+      - run: npm run test:coverage
       - run: npm run lint
       - run: npm run build
       - run: npm run budget
+
   browser-e2e:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +36,25 @@ jobs:
       - run: npm install --no-save @playwright/test
       - run: npx playwright install --with-deps chromium
       - run: npm run build
+      - name: Capture initial visual references once on the contributor branch
+        if: github.event_name == 'push' && github.repository == 'suleimanhamida020/Stelloc-Frontend' && github.ref == 'refs/heads/feat/issues-42-46-reliability-security-quality'
+        run: |
+          if [ ! -d e2e/visual.spec.ts-snapshots ]; then
+            npx playwright test e2e/visual.spec.ts --update-snapshots
+          fi
       - run: npm run test:e2e
+      - name: Commit initial screenshot references
+        if: github.event_name == 'push' && github.repository == 'suleimanhamida020/Stelloc-Frontend' && github.ref == 'refs/heads/feat/issues-42-46-reliability-security-quality'
+        run: |
+          if [ -d e2e/visual.spec.ts-snapshots ]; then
+            git add e2e/visual.spec.ts-snapshots
+            if ! git diff --cached --quiet; then
+              git config user.name 'github-actions[bot]'
+              git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+              git commit -m 'test: establish visual regression baselines [skip ci]'
+              git push origin HEAD:$GITHUB_REF_NAME
+            fi
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

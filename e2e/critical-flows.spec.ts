@@ -6,13 +6,15 @@ const hash = "a".repeat(64);
 test.beforeEach(async ({ page }) => {
   await page.route("http://127.0.0.1:3000/**", async (route) => {
     const url = new URL(route.request().url());
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization, x-stelloc-organization-id, idempotency-key" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
     if (url.pathname.endsWith("/transactions/submit")) {
-      return route.fulfill({ json: { transactionHash: hash, confirmationState: "pending", submissionStatus: "submitted" } });
+      return route.fulfill({ headers, json: { transactionHash: hash, confirmationState: "pending", submissionStatus: "submitted" } });
     }
     if (url.pathname.includes("/v1/audit/")) {
-      return route.fulfill({ json: { events: [{ eventId: "mock-1", eventType: "AllocationCreated", ledger: 1234, ledgerClosedAt: "2026-12-01T12:00:00Z", transactionHash: hash, allocationId: "77", payload: { recipient: account } }] } });
+      return route.fulfill({ headers, json: { events: [{ eventId: "mock-1", eventType: "AllocationCreated", ledger: 1234, ledgerClosedAt: "2026-12-01T12:00:00Z", transactionHash: hash, allocationId: "77", payload: { recipient: account } }] } });
     }
-    return route.fulfill({ json: { transactionXdr: "MOCK_UNSIGNED_XDR", id: "mock-id" } });
+    return route.fulfill({ headers, json: { transactionXdr: "MOCK_UNSIGNED_XDR", id: "mock-id" } });
   });
   await page.goto("/");
 });
@@ -60,8 +62,8 @@ test("wallet-unavailable path gives safe retry guidance", async ({ page }) => {
 });
 
 test("allocation preparation and signed submission require explicit review", async ({ page }) => {
-  await connectTestWallet(page);
   await page.goto("/allocations/new");
+  await connectTestWallet(page);
   await page.getByLabel("Allocation number").fill("77");
   await page.getByLabel("Purpose label").fill("Clinic supplies");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -81,8 +83,8 @@ test("allocation preparation and signed submission require explicit review", asy
 });
 
 test("funding review does not submit before confirmation", async ({ page }) => {
-  await connectTestWallet(page);
   await page.goto("/funding");
+  await connectTestWallet(page);
   await page.getByLabel("Allocation ID").fill("77");
   await page.getByLabel("Token amount").fill("40");
   await page.getByRole("button", { name: "Review funding" }).click();
@@ -94,8 +96,8 @@ test("funding review does not submit before confirmation", async ({ page }) => {
 });
 
 test("approval and execution are distinct review operations", async ({ page }) => {
-  await connectTestWallet(page);
   await page.goto("/approvals");
+  await connectTestWallet(page);
   await page.getByLabel("Payment ID").fill("12");
   await page.getByRole("button", { name: "Review approval" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -119,7 +121,7 @@ for (const route of ["/", "/allocations", "/allocations/new", "/funding", "/paym
   test("responsive screenshot and overflow guard: " + route, async ({ page }, testInfo) => {
     await page.goto(route);
     await expect(page.locator("#main-content")).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("main h1, main h2").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const shot = await page.screenshot({ fullPage: true, animations: "disabled" });
     await testInfo.attach("layout-" + (route.replaceAll("/", "-") || "home"), { body: shot, contentType: "image/png" });

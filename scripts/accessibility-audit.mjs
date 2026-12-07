@@ -23,7 +23,8 @@ let browser;
 try {
   await ready();
   browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+  const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const page = await context.newPage();
   await page.addInitScript(() => {
     window.freighterApi = {
       isConnected: async () => ({ isConnected: true }),
