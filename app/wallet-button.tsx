@@ -1,16 +1,18 @@
 "use client";
-
 import { useState } from "react";
 import { connectWallet } from "./wallet";
-
+import { useLocale } from "./i18n";
+import { Button, Status } from "./ui";
 export function WalletButton({ onConnected }: { onConnected(address: string): void }) {
+  const { t } = useLocale();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState(false);
   async function connect() {
-    setBusy(true); setError(undefined);
+    if (busy) return;
+    setBusy(true); setError(false);
     try { onConnected(await connectWallet()); }
-    catch (reason) { setError(reason instanceof Error && reason.message ? `${reason.message} Your funds have not moved. Check that your wallet is installed, unlocked, and set to Stellar Testnet, then try again.` : "We could not connect your wallet. Your funds have not moved. Check that it is installed, unlocked, and set to Stellar Testnet, then try again."); }
+    catch { setError(true); }
     finally { setBusy(false); }
   }
-  return <div className="wallet-control"><button className="wallet" onClick={connect} disabled={busy} aria-busy={busy}>{busy ? "Connecting…" : "Connect wallet"}</button>{error && <div className="error-note" role="alert"><p>{error}</p><button className="secondary" type="button" onClick={connect} disabled={busy}>Try wallet again</button></div>}</div>;
+  return <div className="wallet-control"><Button className="wallet" onClick={connect} disabled={busy} aria-busy={busy}>{busy ? t("walletConnecting") : t("walletConnect")}</Button>{error && <div className="error-note"><Status error>{t("walletError")}</Status><Button variant="secondary" onClick={connect} disabled={busy}>{t("walletRetry")}</Button></div>}</div>;
 }

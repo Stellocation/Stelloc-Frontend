@@ -37,7 +37,7 @@ Stelloc is designed for grant administrators, school meal programmes, community 
 6. Approve with the independent approver, execute and refresh the transaction receipt.
 7. Inspect indexed events and compare the receipt with its Stellar transaction hash.
 
-The Next.js App Router entry point is [app/page.tsx](app/page.tsx). React state passes the connected account and selected allocation into the funding and payment components. [app/wallet.ts](app/wallet.ts) handles wallet access, signing, submission and receipt refresh. A pending receipt is not proof of settlement.
+The Next.js App Router entry point is [app/page.tsx](app/page.tsx). A small shared wallet workspace in [app/workspace-context.tsx](app/workspace-context.tsx) keeps navigation task-led rather than using a sidebar. Creation, funding, payment requests, approvals, records, allocation detail and team management each have their own routes, including a direct Funding tab. [app/wallet.ts](app/wallet.ts) handles wallet access, signing, submission and receipt refresh. A pending receipt is not proof of settlement.
 
 ## Security and current limitations
 
@@ -61,7 +61,9 @@ Development and evaluation are Testnet-first. The contracts repository records a
 
 ## Repository structure
 
-- `app/page.tsx`, `app/layout.tsx`, `app/styles.css`: dashboard and presentation.
+- `app/page.tsx`, `app/layout.tsx`, `app/workspace-context.tsx`, `app/styles.css`: responsive overview and top navigation.
+- `app/allocations/`, `app/payments/`, `app/approvals/`, `app/records/`, `app/team/`: separate task routes and allocation detail/funding screens.
+- `app/portfolio.tsx`, `app/allocation-registry.ts`: live backend audit lookups and local ID shortcuts (never wallet secrets).
 - `app/allocation-form.tsx`, `app/funding-form.tsx`: allocation and funding interfaces.
 - `app/payment-workflow.tsx`, `app/transaction-review.tsx`: payment and transaction review.
 - `app/wallet.ts`, `app/wallet-button.tsx`: wallet integration.
@@ -128,3 +130,10 @@ Contributions are welcome. Choose an issue in this repository, discuss scope wit
 See [LICENSE](LICENSE) for the repository's Apache 2.0 license.
 
 Maintained by [Stellocation](https://github.com/Stellocation).
+
+
+## Allocation lifecycle implementation and read-API gaps
+
+The multi-step creation wizard stores unsigned form progress in browser storage, reviews the actual contract rule fields, and requires the connected wallet before submission. Payment requests and independent approval are on separate pages. Browser CI exercises 320, 375, 768 and 1280px route layouts alongside lint, build and local-registry tests.
+
+**Important:** The backend currently provides allocation-specific indexed audit events but no authenticated portfolio-list or live allocation-state/read endpoint. The portfolio only displays genuine queried events; protected balances, available spending, upcoming expiries, pending approvals and full on-chain rules are intentionally marked unavailable. Purpose and funding-source labels exist locally and are not contract-enforced restrictions. Issues #25 and #26 require backend read endpoints before their acceptance criteria can be considered met. See [allocation lifecycle implementation notes](docs/allocation-lifecycle.md) for exact API requirements and verification guidance.

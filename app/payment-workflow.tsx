@@ -1,18 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { loadDraft, saveDraft, clearDraft, offlineMessage } from "./reliability";
+import { useEffect, useRef, useState } from "react";
 import { TransactionReview, type ReviewItem } from "./transaction-review";
 import { signPreparedTransaction, submitSignedTransaction } from "./wallet";
+import { saveReceipt } from "./receipts";
+import { loadDraft, saveDraft, clearDraft } from "./reliability";
 
 const apiUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://127.0.0.1:3000";
 type Action = "request-payment" | "approve-payment" | "execute-payment";
+type Mode = "request" | "approval";
 type Draft = { xdr: string; title: string; items: ReviewItem[] };
 
-export function PaymentWorkflow({ account, allocationId }: { account?: string; allocationId?: string }) {
-  const [paymentId, setPaymentId] = useState("1"); const [recipient, setRecipient] = useState(""); const [amount, setAmount] = useState(""); const [referenceHex, setReferenceHex] = useState(""); const [notice, setNotice] = useState<string>(); const [draft, setDraft] = useState<Draft>();
+export function PaymentWorkflow({ account, allocationId, mode = "request" }: { account?: string; allocationId?: string; mode?: Mode }) {
+  const [paymentId, setPaymentId] = useState("");
+  const [recipient, setRecipient] = useState("");
+  const [amount, setAmount] = useState("");
+  const [referenceHex, setReferenceHex] = useState("");
+  const [notice, setNotice] = useState<string>();
+  const [draft, setDraft] = useState<Draft>();
+  const lastAction = useRef<Action | null>(null);
+  const restoreFocus = useRef(false);
   useEffect(() => {
-    const saved = loadDraft<Record<string, string>>("payment", {});
+    if (!draft && restoreFocus.current && lastAction.current) {
+      document.querySelector<HTMLButtonElement>('[data-review-action="' + lastAction.current + '"]')?.focus();
+      restoreFocus.current = false;
+    }
+  }, [draft]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const saved = loadDraft<{ paymentId?: string; recipient?: string; amount?: string; referenceHex?: string }>("payment", {});
     queueMicrotask(() => {
       if (saved.paymentId) setPaymentId(saved.paymentId);
       if (saved.recipient) setRecipient(saved.recipient);
@@ -20,15 +36,66 @@ export function PaymentWorkflow({ account, allocationId }: { account?: string; a
       if (saved.referenceHex) setReferenceHex(saved.referenceHex);
     });
   }, []);
-  useEffect(() => { saveDraft("payment", { paymentId, recipient, amount, referenceHex }); }, [paymentId, recipient, amount, referenceHex]);
+  useEffect(() => {
+    saveDraft("payment", { paymentId, recipient, amount, referenceHex });
+  }, [paymentId, recipient, amount, referenceHex]);
+
   async function prepare(action: Action) {
-    if (typeof navigator !== "undefined" && !navigator.onLine) return setNotice(offlineMessage());
-    if (!account) return setNotice("Connect the required wallet first.");
-    if (action === "request-payment" && (!allocationId || !recipient || !amount || !/^[a-fA-F0-9]{64}$/.test(referenceHex))) return setNotice("Enter the allocation, permitted recipient, amount, and a 64-character reference before reviewing this request.");
+    lastAction.current = action;
+    if (!account) return setNotice("Connect the wallet authorised for this action first.");
+    if (action === "request-payment" && (!allocationId || !/^\d+$/.test(allocationId) || !/^G[A-Z2-7]{55}$/.test(recipient) || !/^[0-9]+$/.test(amount) || BigInt(amount || "0") <= BigInt(0) || !/^[a-fA-F0-9]{64}$/.test(referenceHex)))
+      return setNotice("Enter a numeric allocation ID, valid G… recipient, positive amount in base units and a 64-character hexadecimal reference.");
+    if (action !== "request-payment" && !/^[0-9]+$/.test(paymentId))
+      return setNotice("Enter a numeric payment ID before approval or execution.");
+    if (!navigator.onLine) return setNotice("Offline: your payment details are preserved. Reconnect before preparing.");
     const payload = action === "request-payment" ? { action, allocationId, recipient, amount, referenceHex } : { action, paymentId };
-    try { const response = await fetch(`${apiUrl}/v1/vault/transactions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, sourceAccount: account }) }); const body = await response.json(); if (!response.ok) throw new Error(body.error?.message ?? "The vault could not prepare this transaction."); const actionLabel = action === "request-payment" ? "Ask to make a payment" : action === "approve-payment" ? "Approve this payment" : "Send this payment"; const items: ReviewItem[] = [{ label: "Action", value: actionLabel }, { label: "Allocation", value: action === "request-payment" ? allocationId! : "Recorded in the payment" }, { label: "Payment", value: action === "request-payment" ? `${amount} tokens to ${recipient}` : `Payment #${paymentId}` }, { label: "Approval", value: action === "request-payment" ? "A different authorised person must approve before money can leave." : action === "approve-payment" ? "You are approving, not sending, money." : "This payment must already have independent approval." }, { label: "Network", value: "Stellar Testnet" }]; setDraft({ xdr: body.transactionXdr, title: actionLabel, items }); } catch (error) { setNotice(error instanceof Error ? error.message : "Transaction could not be prepared."); }
+    setBusy(true); setNotice(undefined);
+    try {
+      const response = await fetch(`${apiUrl}/v1/vault/transactions`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...payload, sourceAccount: account }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.transactionXdr !== "string") throw new Error(body.error?.message ?? "The vault could not prepare a valid unsigned transaction.");
+      const label = action === "request-payment" ? "Request payment" : action === "approve-payment" ? "Approve payment" : "Execute approved payment";
+      const items: ReviewItem[] = [
+        { label: "Action", value: label },
+        { label: "Signer wallet", value: account },
+        { label: "Allocation", value: action === "request-payment" ? allocationId! : "Identified by payment record" },
+        { label: "Payment", value: action === "request-payment" ? `${amount} base units to ${recipient}` : `Payment #${paymentId}` },
+        { label: "Approval rule", value: "Independent authorisation and vault rules are enforced by the contract." },
+        { label: "Network", value: "Stellar Testnet" },
+      ];
+      setDraft({ xdr: body.transactionXdr, title: label, items });
+    } catch (reason) { setNotice(reason instanceof Error ? reason.message : "The transaction could not be prepared."); }
+    finally { setBusy(false); }
   }
-  async function sign() { if (!draft || !account) return; const result = await submitSignedTransaction(await signPreparedTransaction(draft.xdr, account)); setNotice(`Transaction sent to Testnet. Proof: ${result.transactionHash}`); clearDraft("payment"); setDraft(undefined); }
-  if (draft) return <TransactionReview title={draft.title} items={draft.items} onConfirm={sign} onCancel={() => setDraft(undefined)} />;
-  return <section id="approvals" className="panel"><p className="kicker">INDEPENDENT CONTROL</p><h2>Payment workflow</h2><p className="form-help">Request a payment first. After Testnet confirms it, enter its payment number before approving or sending it.</p><label>Allocation ID<input value={allocationId ?? ""} readOnly inputMode="numeric" placeholder="Create an allocation first" /></label><label>Permitted recipient<input value={recipient} onChange={(event) => setRecipient(event.target.value)} placeholder="Recipient Stellar wallet address" /></label><label>Amount<input value={amount} onChange={(event) => setAmount(event.target.value)} inputMode="decimal" placeholder="Example: 100" /></label><label>Payment reference (64 hexadecimal characters)<input value={referenceHex} onChange={(event) => setReferenceHex(event.target.value)} placeholder="Your receipt reference" /></label><label>Payment ID<input value={paymentId} onChange={(event) => setPaymentId(event.target.value)} inputMode="numeric" /></label><div className="workflow-actions"><button type="button" onClick={() => prepare("request-payment")}>Review payment request</button><button type="button" onClick={() => prepare("approve-payment")}>Review approval</button><button type="button" onClick={() => prepare("execute-payment")}>Review payment</button></div>{notice && <p role="status">{notice}</p>}</section>;
+  async function sign() {
+    if (!draft || !account) return;
+    const result = await submitSignedTransaction(await signPreparedTransaction(draft.xdr, account));
+    if (result.confirmationState === "failed") throw new Error("Testnet rejected this transaction. The request has not settled.");
+    saveReceipt(result, draft.title);
+    clearDraft("payment");
+    setNotice(`Submitted to Testnet (${result.confirmationState}). Proof: ${result.transactionHash}. Check confirmation before treating it as settled.`);
+    restoreFocus.current = true;
+    setDraft(undefined);
+  }
+  if (draft) return <TransactionReview title={draft.title} items={draft.items} onConfirm={sign} onCancel={() => { restoreFocus.current = true; setDraft(undefined); }} />;
+  return <section className="panel" aria-label={mode === "request" ? "Payment request form" : "Payment approval form"}>
+    {mode === "request" ? <>
+      <h2>Prepare a payment request</h2>
+      <p className="form-help">This requests approval but does not execute a transfer.</p>
+      <label>Allocation ID<input value={allocationId ?? ""} readOnly placeholder="Enter allocation ID above" /></label>
+      <label>Allowed recipient wallet<input value={recipient} onChange={(e) => setRecipient(e.target.value)} placeholder="G…" spellCheck={false} /></label>
+      <label>Amount (base units)<input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="numeric" placeholder="100" /></label>
+      <label>Payment reference (64 hex characters)<input value={referenceHex} onChange={(e) => setReferenceHex(e.target.value)} placeholder="64-character receipt reference" spellCheck={false} /></label>
+      <div className="workflow-actions"><button type="button" disabled={busy} data-review-action="request-payment" onClick={() => prepare("request-payment")}>{busy ? "Preparing…" : "Review payment request"}</button></div>
+    </> : <>
+      <h2>Approve or settle a payment</h2>
+      <p className="form-help">Use the independent approver wallet to approve. Execution must be done separately and only after an approved payment is confirmed on Testnet.</p>
+      <label>Payment ID<input value={paymentId} onChange={(e) => setPaymentId(e.target.value)} inputMode="numeric" placeholder="Payment number" /></label>
+      <div className="workflow-actions"><button type="button" disabled={busy} data-review-action="approve-payment" onClick={() => prepare("approve-payment")}>{busy ? "Preparing…" : "Review approval"}</button><button className="secondary" type="button" disabled={busy} data-review-action="execute-payment" onClick={() => prepare("execute-payment")}>Review execution</button></div>
+    </>}
+    {notice && <p className="status-note" role="status">{notice}</p>}
+  </section>;
 }

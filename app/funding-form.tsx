@@ -1,24 +1,57 @@
 "use client";
-
-import { FormEvent, useState } from "react";
-import { offlineMessage, usePersistedForm } from "./reliability";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useLocale } from "./i18n";
+import { Button, Field, Status } from "./ui";
 import { TransactionReview } from "./transaction-review";
 import { signPreparedTransaction, submitSignedTransaction } from "./wallet";
-
+import { saveReceipt } from "./receipts";
+import { usePersistedForm } from "./reliability";
+const persistedFundingFields = ["allocationId", "amount"] as const;
 const apiUrl = process.env.NEXT_PUBLIC_BACKEND_URL ?? "http://127.0.0.1:3000";
 export function FundingForm({ account, allocationId }: { account?: string; allocationId?: string }) {
-  const { formRef, onInput, clear } = usePersistedForm("funding", ["allocationId", "amount"]);
-  const [draft, setDraft] = useState<{ xdr: string; items: { label: string; value: string }[] }>(); const [message, setMessage] = useState<string>(); const [preparing, setPreparing] = useState(false);
+  const { t } = useLocale();
+  const { formRef, onInput, clear } = usePersistedForm("funding", persistedFundingFields);
+  const [draft, setDraft] = useState<{ xdr: string; items: { label: string; value: string }[] }>();
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useEffect(() => { if (!draft && restoreFocus.current) { reviewButton.current?.focus(); restoreFocus.current = false; } }, [draft]);
+  const [notice, setNotice] = useState<{ key: "fundingNoWallet" | "fundingFail" | "fundingSubmitted"; vars?: Record<string, string>; error: boolean }>();
+  const [preparing, setPreparing] = useState(false);
   async function prepare(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const data = new FormData(event.currentTarget); const selectedAllocationId = String(data.get("allocationId")); const amount = String(data.get("amount"));
-    if (!account) return setMessage("Connect the funding wallet before preparing this step. This does not move money.");
-    if (typeof navigator !== "undefined" && !navigator.onLine) return setMessage(offlineMessage());
-    setPreparing(true); setMessage(undefined);
-    try { const response = await fetch(`${apiUrl}/v1/vault/transactions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "deposit", sourceAccount: account, allocationId: selectedAllocationId, from: account, amount }) }); const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.error?.message ?? "We could not prepare funding. Your money has not moved; please try again."); setDraft({ xdr: body.transactionXdr, items: [{ label: "Action", value: "Add money to a protected fund" }, { label: "Allocation", value: selectedAllocationId }, { label: "Amount", value: amount }, { label: "From", value: account }, { label: "Network", value: "Stellar Testnet (practice only)" }] }); }
-    catch (error) { setMessage(error instanceof TypeError ? offlineMessage() : error instanceof Error ? error.message : "We could not prepare funding. Your money has not moved; please try again."); }
+    event.preventDefault();
+    if (preparing) return;
+    const data = new FormData(event.currentTarget);
+    const selectedAllocationId = String(data.get("allocationId") ?? "");
+    const amount = String(data.get("amount") ?? "");
+    if (!account) return setNotice({ key: "fundingNoWallet", error: true });
+    if (!navigator.onLine) return setNotice({ key: "fundingFail", error: true });
+    setPreparing(true); setNotice(undefined);
+    try {
+      const response = await fetch(apiUrl + "/v1/vault/transactions", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "deposit", sourceAccount: account, allocationId: selectedAllocationId, from: account, amount }) });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || typeof body.transactionXdr !== "string") throw new Error("prepare");
+      setDraft({ xdr: body.transactionXdr, items: [{ label: t("fieldAction"), value: t("fundingAction") },
+        { label: t("fieldAllocation"), value: selectedAllocationId }, { label: t("fieldAmount"), value: amount },
+        { label: t("fieldFrom"), value: account }, { label: t("fieldNetwork"), value: t("reviewNetwork") }] });
+    } catch { setNotice({ key: "fundingFail", error: true }); }
     finally { setPreparing(false); }
   }
-  async function sign() { if (!draft || !account) return; const result = await submitSignedTransaction(await signPreparedTransaction(draft.xdr, account)); setMessage(`Funding sent to Testnet. Save this proof: ${result.transactionHash}`); clear(); setDraft(undefined); }
-  if (draft) return <TransactionReview title="Add money to this fund" items={draft.items} onConfirm={sign} onCancel={() => setDraft(undefined)} />;
-  return <form ref={formRef} onInput={onInput} onSubmit={prepare}><h3>Fund an allocation</h3><p className="form-help">Adding money does not change the fund’s purpose or payment rules.</p><label>Allocation ID<input name="allocationId" key={allocationId ?? "manual"} defaultValue={allocationId} inputMode="numeric" placeholder="Create an allocation first, or enter its ID" required /></label><label>Token amount<input name="amount" type="number" min="1" inputMode="decimal" placeholder="Example: 500" required /></label><button type="submit" disabled={preparing}>{preparing ? "Preparing safely…" : "Review funding"}</button>{message && <p className="status-note" role="status">{message}</p>}</form>;
+  async function sign() {
+    if (!draft || !account) return;
+    const result = await submitSignedTransaction(await signPreparedTransaction(draft.xdr, account));
+    saveReceipt(result, "Fund allocation");
+    clear();
+    setNotice({ key: "fundingSubmitted", vars: { hash: result.transactionHash }, error: false });
+    restoreFocus.current = true;
+    setDraft(undefined);
+  }
+  if (draft) return <TransactionReview title={t("fundingReview")} items={draft.items} onConfirm={sign} onCancel={() => { restoreFocus.current = true; setDraft(undefined); }} />;
+  return <form ref={formRef} onInput={onInput} onSubmit={prepare} aria-label={t("fundingTitle")}>
+    <h3>{t("fundingTitle")}</h3><p className="form-help">{t("fundingHelp")}</p>
+    <Field label={t("fundingId")}><input name="allocationId" key={allocationId ?? "manual"} defaultValue={allocationId} inputMode="numeric" pattern="[0-9]+" placeholder={t("fundingIdHint")} required /></Field>
+    <Field label={t("fundingAmount")}><input name="amount" type="number" min="1" step="any" inputMode="decimal" placeholder={t("fundingAmountHint")} required /></Field>
+    <Button ref={reviewButton} type="submit" disabled={preparing} aria-busy={preparing}>{preparing ? t("fundingPreparing") : t("fundingPrepare")}</Button>
+    {notice && <Status error={notice.error}>{t(notice.key, notice.vars)}</Status>}
+  </form>;
 }
