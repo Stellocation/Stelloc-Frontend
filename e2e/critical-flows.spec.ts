@@ -59,7 +59,7 @@ test("capture desktop and mobile critical layouts without horizontal overflow", 
 
 test("wallet failure shows safe retry instructions", async ({ page }) => {
   await page.getByRole("button", { name: "Connect wallet" }).click();
-  await expect(page.getByRole("alert")).toContainText("Your funds have not moved");
+  await expect(page.locator(".wallet-control").getByRole("alert")).toContainText("Your funds have not moved");
   await expect(page.getByRole("button", { name: "Try wallet again" })).toBeVisible();
 });
 test("allocation, funding and approval reviews follow the mock Testnet flow", async ({ page }) => {
@@ -107,6 +107,6 @@ test("allocation, funding and approval reviews follow the mock Testnet flow", as
   await payments.getByRole("button", { name: "Review approval" }).click();
   await expect(page.getByRole("heading", { name: "Approve this payment" })).toBeVisible();
   await page.getByRole("button", { name: "Go back" }).click();
-  await payments.getByRole("button", { name: "Review payment" }).click();
+  await payments.getByRole("button", { name: "Review payment", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Send this payment" })).toBeVisible();
 });

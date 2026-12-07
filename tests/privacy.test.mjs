@@ -10,7 +10,7 @@ test("telemetry has deep object redaction and consent defaults to off", () => {
   assert.match(privacy, /=== "yes"/);
 });
 test("the connection code is held in component state and entered as password", () => {
-  assert.match(onboarding, /useState\("")/);
+  assert.ok(onboarding.includes('useState("")'));
   assert.match(onboarding, /type="password"/);
   assert.doesNotMatch(onboarding, /localStorage|sessionStorage/);
 });
