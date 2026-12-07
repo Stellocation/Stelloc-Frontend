@@ -8,8 +8,8 @@ Run locally with Node 24: `npm ci`, `npm run test:coverage`, `npm run lint`, `np
 - Chromium desktop and mobile: simulated Testnet onboarding, wallet failures, allocation review, funding, approval, records and draft recovery.
 - Production response-header check against the locally served build. Live deployment headers require verification after deployment.
 - CI lab **LCP <=4,000ms**, **CLS <=0.1**. Production field target **p75 LCP <=2,500ms**, CLS <=0.1; lab performance does not certify field p75.
-- Playwright visual PNG snapshots for overview, create-allocation and payments on mobile and desktop. Initial reference PNGs are captured and committed once on this branch. Subsequent pushes and pull requests compare with tracked baselines. Reviewers must review any baseline creation or intentional update.
-- Browser failures retain screenshots and traces as CI artifacts.
+- Playwright visual PNG snapshots for overview, create-allocation and payments on mobile and desktop. Initial reference PNGs have been committed on this branch. All subsequent pushes and pull requests compare against these tracked baselines. Update them only intentionally with `npx playwright test e2e/visual.spec.ts --update-snapshots`, commit the changed PNGs and review their visual diffs.
+- The shared Chromium job additionally enforces the axe WCAG, keyboard and privacy smoke audit. Browser failures retain screenshots and traces as CI artifacts.
 
 `@playwright/test` is provisioned only in the browser-test job, not production dependencies. E2E files and Playwright configuration are excluded from the Next.js TypeScript build to avoid browser tooling type errors.
 
