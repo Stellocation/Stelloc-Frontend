@@ -14,3 +14,18 @@ test("the connection code is held in component state and entered as password", (
   assert.match(onboarding, /type="password"/);
   assert.doesNotMatch(onboarding, /localStorage|sessionStorage/);
 });
+
+test("runtime telemetry redaction hides nested secrets and Stellar account and contract IDs", async () => {
+  const { redactForTelemetry, analyticsAllowed } = await import("../app/privacy.ts");
+  const account = "G" + "A".repeat(55);
+  const contract = "C" + "B".repeat(55);
+  const output = redactForTelemetry({
+    authorization: "Bearer SECRET", walletAddress: account,
+    nested: [{ secret: "UNSAFE" }, { message: "Bearer CODE " + account + " " + contract }]
+  });
+  assert.equal(output.authorization, "[REDACTED]");
+  assert.equal(output.walletAddress, "[REDACTED]");
+  assert.equal(output.nested[0].secret, "[REDACTED]");
+  assert.doesNotMatch(output.nested[1].message, /CODE|G[A-Z2-7]{55}|C[A-Z2-7]{55}/);
+  assert.equal(analyticsAllowed(), false);
+});

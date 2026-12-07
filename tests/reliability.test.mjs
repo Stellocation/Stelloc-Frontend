@@ -28,3 +28,14 @@ test("service worker restricts shell routes and never caches private backend API
   assert.match(serviceWorker, /no-store/);
   assert.match(serviceWorker, /\/api\//);
 });
+
+test("same signed payload produces same non-reversible request ID across retries", async () => {
+  const { stableSubmissionKey } = await import("../app/reliability.ts");
+  const first = await stableSubmissionKey("SIGNED_TESTNET_PAYLOAD_A");
+  const again = await stableSubmissionKey("SIGNED_TESTNET_PAYLOAD_A");
+  const other = await stableSubmissionKey("SIGNED_TESTNET_PAYLOAD_B");
+  assert.equal(first, again);
+  assert.notEqual(first, other);
+  assert.match(first, /^stelloc-testnet-[0-9a-f]{64}$/);
+  assert.equal(first.includes("SIGNED_TESTNET_PAYLOAD"), false);
+});

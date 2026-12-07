@@ -95,6 +95,20 @@ test("funding review does not submit before confirmation", async ({ page }) => {
   await expect(page.getByText(/Funding sent to Testnet/i)).toBeVisible();
 });
 
+test("payment request requires a wallet and explicit signing review", async ({ page }) => {
+  await page.goto("/payments");
+  await connectTestWallet(page);
+  await page.locator(".workspace-page > label input").fill("77");
+  await page.getByLabel("Allowed recipient wallet").fill("G" + "C".repeat(55));
+  await page.getByLabel("Amount (base units)").fill("20");
+  await page.getByLabel("Payment reference (64 hex characters)").fill("b".repeat(64));
+  await page.getByRole("button", { name: "Review payment request" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Confirm and sign" })).toBeDisabled();
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+});
+
 test("approval and execution are distinct review operations", async ({ page }) => {
   await page.goto("/approvals");
   await connectTestWallet(page);
