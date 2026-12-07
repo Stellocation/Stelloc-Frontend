@@ -7,8 +7,11 @@ import { signPreparedTransaction, submitSignedTransaction } from "./wallet";
 import { prepareTransaction } from "./api-client";
 import { validPositiveInteger } from "./validation";
 import { saveReceipt } from "./receipts";
+import { usePersistedForm } from "./reliability";
+const persistedFundingFields = ["allocationId", "amount"] as const;
 export function FundingForm({ account, allocationId }: { account?: string; allocationId?: string }) {
   const { t } = useLocale();
+  const { formRef, onInput, clear } = usePersistedForm("funding", persistedFundingFields);
   const [draft, setDraft] = useState<{ xdr: string; items: { label: string; value: string }[] }>();
   const reviewButton = useRef<HTMLButtonElement>(null);
   const restoreFocus = useRef(false);
@@ -46,12 +49,13 @@ export function FundingForm({ account, allocationId }: { account?: string; alloc
     if (!draft || !account) return;
     const result = await submitSignedTransaction(await signPreparedTransaction(draft.xdr, account));
     saveReceipt(result, "Fund allocation");
+    clear();
     setNotice({ key: "fundingSubmitted", vars: { hash: result.transactionHash }, error: false });
     restoreFocus.current = true;
     setDraft(undefined);
   }
   if (draft) return <TransactionReview title={t("fundingReview")} items={draft.items} onConfirm={sign} onCancel={() => { restoreFocus.current = true; setDraft(undefined); }} />;
-  return <form onSubmit={prepare} noValidate aria-label={t("fundingTitle")}>
+  return <form ref={formRef} onInput={onInput} onSubmit={prepare} noValidate aria-label={t("fundingTitle")}>
     <h3>{t("fundingTitle")}</h3><p className="form-help">{t("fundingHelp")}</p>
     <Field label={t("fundingId")}><input name="allocationId" key={allocationId ?? "manual"} defaultValue={allocationId} inputMode="numeric" pattern="[0-9]+" aria-invalid={!!formErrors.allocationId} placeholder={t("fundingIdHint")} required />{formErrors.allocationId && <small className="error-note" role="alert">{formErrors.allocationId}</small>}</Field>
     <Field label={t("fundingAmount")}><input name="amount" type="text" inputMode="numeric" pattern="[0-9]+" aria-invalid={!!formErrors.amount} placeholder={t("fundingAmountHint")} required />{formErrors.amount && <small className="error-note" role="alert">{formErrors.amount}</small>}</Field>

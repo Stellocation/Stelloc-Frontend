@@ -104,9 +104,8 @@ export async function prepareTransaction(input: PrepareRequest, options?: Reques
   if (result.action !== input.action) throw new ApiError("The prepared action did not match your request. Do not sign.", undefined, "ACTION_MISMATCH");
   return result;
 }
-export async function submitTransaction(signedTransactionXdr: string): Promise<SubmissionResult> {
-  const key = crypto.randomUUID();
-  return parseSubmission(await requestJsonWithKey(signedTransactionXdr, key));
+export async function submitTransaction(signedTransactionXdr: string, idempotencyKey = crypto.randomUUID()): Promise<SubmissionResult> {
+  return parseSubmission(await requestJsonWithKey(signedTransactionXdr, idempotencyKey));
 }
 async function requestJsonWithKey(signedTransactionXdr: string, key: string): Promise<unknown> {
   // No POST retry: after a network error the envelope may already be submitted.

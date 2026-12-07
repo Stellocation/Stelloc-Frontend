@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "check": "npm run lint && npm test && npm run build",
+    "check": "npm run lint && npm run test:unit && npm run build && npm run budget",
     "test:a11y": "node scripts/accessibility-audit.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "typecheck": "tsc --noEmit",
@@ -15,7 +15,11 @@
     "test:deployment": "node scripts/release-smoke.mjs",
     "test:visual": "node scripts/verify-visual.mjs",
     "release:evidence": "node scripts/release-evidence.mjs",
-    "release:verify": "npm run typecheck && npm test && npm run lint && npm run validate:env && npm run build && npm audit --omit=dev --audit-level=high"
+    "release:verify": "npm run typecheck && npm test && npm run lint && npm run validate:env && npm run build && npm audit --omit=dev --audit-level=high",
+    "test:unit": "node --experimental-strip-types --test tests/*.test.mjs",
+    "test:e2e": "playwright test",
+    "budget": "node scripts/performance-budget.mjs",
+    "test:coverage": "node --experimental-strip-types --experimental-test-coverage --test-coverage-include=app/allocation-registry.ts --test-coverage-include=app/notification-store.ts --test-coverage-lines=65 --test tests/*.test.mjs"
   },
   "engines": {
     "node": ">=22"

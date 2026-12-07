@@ -4,6 +4,7 @@ import { getTransactionStatus, submitTransaction, type SubmissionResult } from "
 export type { SubmissionResult } from "./api-client";
 import * as varial from "@stellar/varial-sdk";
 import { isStellarAddress } from "./validation";
+import { stableSubmissionKey } from "./reliability";
 
 export const TESTNET_PASSPHRASE = "Test SDF Network ; September 2015";
 export type WalletProvider = "freighter" | "varial";
@@ -125,8 +126,17 @@ export async function signPreparedTransaction(xdr: string, address: string): Pro
   await inspectWalletConnection();
   return signed.signedTxXdr;
 }
+const inFlightSubmissions = new Map<string, Promise<SubmissionResult>>();
 export async function submitSignedTransaction(signedTransactionXdr: string): Promise<SubmissionResult> {
-  return submitTransaction(signedTransactionXdr);
+  if (typeof navigator !== "undefined" && !navigator.onLine)
+    throw new Error("Offline: verify the previous transaction status before submitting again.");
+  const idempotencyKey = await stableSubmissionKey(signedTransactionXdr);
+  const existing = inFlightSubmissions.get(idempotencyKey);
+  if (existing) return existing;
+  const submission = submitTransaction(signedTransactionXdr, idempotencyKey);
+  inFlightSubmissions.set(idempotencyKey, submission);
+  void submission.catch(() => { inFlightSubmissions.delete(idempotencyKey); });
+  return submission;
 }
 export async function refreshTransactionStatus(transactionHash: string): Promise<SubmissionResult> {
   return getTransactionStatus(transactionHash);

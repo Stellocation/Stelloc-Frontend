@@ -7,6 +7,7 @@ import { TransactionReview, type ReviewItem } from "./transaction-review";
 import { signPreparedTransaction, submitSignedTransaction } from "./wallet";
 import { isStellarAddress, validateDecisionNote, validatePayment, validatePaymentId, type PaymentFields } from "./validation";
 import { saveReceipt } from "./receipts";
+import { loadDraft, saveDraft, clearDraft } from "./reliability";
 
 type Action = "request-payment" | "approve-payment" | "execute-payment";
 type Mode = "request" | "approval";
@@ -56,6 +57,7 @@ export function PaymentWorkflow({ account, allocationId, mode = "request" }: { a
   const [fields, setFields] = useState(emptyFields);
   const [errors, setErrors] = useState<Partial<Record<PaymentErrorKey, string>>>({});
   const [paymentId, setPaymentId] = useState("");
+  const [draftRestored, setDraftRestored] = useState(false);
   const [paymentIdError, setPaymentIdError] = useState("");
   const [requester, setRequester] = useState("");
   const [roleConfirmed, setRoleConfirmed] = useState(false);
@@ -92,6 +94,17 @@ export function PaymentWorkflow({ account, allocationId, mode = "request" }: { a
     }
   }, [draft]);
   useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    const saved = loadDraft<{ paymentId?: string; recipient?: string; amount?: string; referenceHex?: string }>("payment", {});
+    queueMicrotask(() => {
+      if (saved.paymentId) setPaymentId(saved.paymentId);
+      setFields({ recipient: saved.recipient ?? "", amount: saved.amount ?? "", referenceHex: saved.referenceHex ?? "" });
+      setDraftRestored(true);
+    });
+  }, []);
+  useEffect(() => {
+    if (draftRestored) saveDraft("payment", { paymentId, ...fields });
+  }, [draftRestored, paymentId, fields]);
 
 
   function setField(key: keyof typeof emptyFields, value: string) {
@@ -209,6 +222,9 @@ export function PaymentWorkflow({ account, allocationId, mode = "request" }: { a
     const submitted = await submitSignedTransaction(await signPreparedTransaction(draft.xdr, account));
     if (submitted.confirmationState === "failed") throw new Error("Testnet rejected this transaction. No action is confirmed.");
     saveReceipt(submitted, draft.title);
+    clearDraft("payment");
+    setFields(emptyFields);
+    setPaymentId("");
     const record = draft.action === "request-payment"
       ? { allocationId, recipient: fields.recipient.trim(), amount: fields.amount, referenceHex: fields.referenceHex.trim(), requester: account }
       : { paymentId, ...(draft.action === "approve-payment" ? { decision: "approved" as const, note: note.trim(), noteUpdatedAt: new Date().toISOString(), approver: account } : {}) };
