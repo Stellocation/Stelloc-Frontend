@@ -8,7 +8,7 @@
 | Staging preview | preview | staging | approved HTTPS Testnet backend | testnet |
 | Production | production | production | approved HTTPS production backend | testnet |
 
-Set `NEXT_PUBLIC_BACKEND_URL` to an approved **origin only**, not a path. Stelloc is Testnet-only, so Preview and Production UI builds may share the same public Testnet API. `STELLOC_PRODUCTION_BACKEND_URL` is optional and, when set, verifies the Production origin exactly. Store no secrets in `NEXT_PUBLIC_*` and never deploy Mainnet contracts. Set `NEXT_PUBLIC_STELLAR_NETWORK=testnet` explicitly for Production.
+Set `NEXT_PUBLIC_BACKEND_URL` to an approved **origin only**, not a path. Stelloc is Testnet-only, so Preview and Production UI builds may share the same public Testnet API. `STELLOC_PRODUCTION_BACKEND_URL` is optional and, when set, verifies the Production origin exactly. Store no secrets in `NEXT_PUBLIC_*` and never deploy Mainnet contracts. `NEXT_PUBLIC_STELLAR_NETWORK` defaults to `testnet`; if it is set, every other value is rejected.
 
 Run `npm run validate:env` before build. Invalid/missing public URLs, HTTP in deployed stages, a wrong network, local backend on Vercel, or Preview configured as Production fail the build. Backend credentials and database isolation remain backend responsibilities; a public hostname convention is not a security boundary.
 
