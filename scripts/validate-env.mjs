@@ -9,8 +9,8 @@ export function validateEnv(env=process.env){
  if(vercel==="production" && stage!=="production")throw new Error("Production Vercel deployment must use production stage");
  if(vercel==="preview" && stage==="production")throw new Error("Preview must never use production stage");
  if(vercel==="preview" && stage==="staging" && env.VERCEL_GIT_COMMIT_REF==="main")throw new Error("main is reserved for production");
- if(env.NEXT_PUBLIC_STELLAR_NETWORK && env.NEXT_PUBLIC_STELLAR_NETWORK!=="testnet")throw new Error("Only Stellar Testnet is supported");
- if(stage==="production" && env.NEXT_PUBLIC_STELLAR_NETWORK!=="testnet")throw new Error("Production stage requires explicit testnet network");
+ const network=env.NEXT_PUBLIC_STELLAR_NETWORK || "testnet";
+ if(network!=="testnet")throw new Error("Only Stellar Testnet is supported");
  const value=env.NEXT_PUBLIC_BACKEND_URL;
  if(!value){
    if(stage!=="development" || vercel)throw new Error("NEXT_PUBLIC_BACKEND_URL is required for non-local builds");

@@ -83,7 +83,7 @@ NEXT_PUBLIC_BACKEND_URL=https://your-testnet-backend.example
 NEXT_PUBLIC_STELLAR_NETWORK=testnet
 ```
 
-No secret belongs in `NEXT_PUBLIC_*`. Remote Preview and Production builds require HTTPS and reject localhost. Preview and Production UI builds may intentionally share the public Testnet API because the product is currently Testnet-only; the explicit network guard prevents accidental Mainnet configuration.
+No secret belongs in `NEXT_PUBLIC_*`. Remote Preview and Production builds require HTTPS and reject localhost. Preview and Production UI builds may intentionally share the public Testnet API because the product is currently Testnet-only. The network defaults to Testnet and the build rejects every non-Testnet value.
 
 ## Verification commands
 
