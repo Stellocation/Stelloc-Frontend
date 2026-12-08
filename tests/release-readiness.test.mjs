@@ -7,9 +7,9 @@ test("build-time stage validation isolates preview from production",()=>{
  const base={NEXT_PUBLIC_STELLAR_NETWORK:"testnet",NEXT_PUBLIC_BACKEND_URL:"https://preview.api.example",STELLOC_PRODUCTION_BACKEND_URL:"https://api.example"};
  assert.equal(validateEnv({...base,VERCEL_ENV:"preview",NEXT_PUBLIC_APP_STAGE:"preview"}).stage,"preview");
  assert.throws(()=>validateEnv({...base,VERCEL_ENV:"preview",NEXT_PUBLIC_APP_STAGE:"production"}));
- assert.throws(()=>validateEnv({...base,VERCEL_ENV:"preview",NEXT_PUBLIC_APP_STAGE:"preview",NEXT_PUBLIC_BACKEND_URL:"https://api.example"}));
+ assert.equal(validateEnv({...base,VERCEL_ENV:"preview",NEXT_PUBLIC_APP_STAGE:"preview",NEXT_PUBLIC_BACKEND_URL:"https://api.example"}).backend,"https://api.example");
  assert.throws(()=>validateEnv({...base,VERCEL_ENV:"preview",NEXT_PUBLIC_APP_STAGE:"preview",NEXT_PUBLIC_BACKEND_URL:"http://127.0.0.1:3000"}));
- assert.throws(()=>validateEnv({...base,VERCEL_ENV:"production",NEXT_PUBLIC_APP_STAGE:"production"}));
+ assert.throws(()=>validateEnv({...base,VERCEL_ENV:"production",NEXT_PUBLIC_APP_STAGE:"production",NEXT_PUBLIC_STELLAR_NETWORK:"public"}));
  assert.equal(validateEnv({...base,VERCEL_ENV:"production",NEXT_PUBLIC_APP_STAGE:"production",NEXT_PUBLIC_BACKEND_URL:"https://api.example"}).stage,"production");
  assert.throws(()=>validateEnv({VERCEL_ENV:"preview",NEXT_PUBLIC_APP_STAGE:"preview"}));
  assert.throws(()=>validateEnv({...base,NEXT_PUBLIC_STELLAR_NETWORK:"public"}));

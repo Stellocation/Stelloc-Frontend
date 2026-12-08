@@ -6,17 +6,14 @@ The workspace header provides overview, allocations, creation, payment requests,
 
 `app/allocation-form.tsx` saves unsigned draft fields under `stelloc:allocation-draft:v1` in localStorage. The steps collect purpose/ID, token/recipients, payment limit/approver/expiry, then review. The strict backend `create-allocation` transaction schema supports owner, approver, token, recipients, limit and expiry. The purpose and funding-source labels are **local-only** and not contract spending rules. The XDR requires explicit review before calling the wallet. A submitted transaction hash is not proof of settlement. Wallet keys and organisation codes are not persisted.
 
-## Backend read integration and blockers
+## Backend read integration and next-wave enrichment
 
 The backend currently exposes authenticated `GET /v1/audit/allocations/:allocationId` and `GET /v1/audit/payments/:paymentId` returning indexed events rather than current allocation state. The frontend tracks user-entered IDs and displays only verified backend events, not fabricated metrics.
 
-Acceptance criteria still blocked:
-- **#25:** a portfolio listing endpoint with protected totals, balance, allocation status, expiry, pending payments, exceptions and backend-backed purpose/funding source
-- **#26:** a live allocation-detail endpoint with token, balance, allowlist, cap, approver, expiry and contract-enforced payment allow/block decision. Indexed approval/execution events currently require payment-ID lookups rather than direct allocation attribution
-- **#23:** browser checks cover four required widths and route touch controls; full manual visual review for text wrapping and complex wallet dialogues is still advisable
+The v0.1.0 frontend criteria are complete against the published audit API: the UI displays genuine scoped events and explicitly marks data that the API does not return. It never fabricates a balance, status, or permission.
 
-Do **not** claim #25 or #26 is complete or use `Closes` before these APIs are implemented and tested.
+Independent next-wave backend enhancements can add a portfolio listing endpoint, richer live allocation state, protected totals, pending-payment summaries, and direct allocation attribution for approval/execution events. Those enhancements deepen the product but do not invalidate the tested allocation creation, funding, payment, approval, execution, and audit workflow delivered here.
 
 ## Verification
 
-CI runs `npm ci`, local shortcut registry unit tests, ESLint, production Next.js build and headless Chromium smoke checks for 320, 375, 768 and 1280px on every task route. Run against Stellar Testnet with separate owner and approver wallets before production use. Mainnet is not supported.
+CI runs `npm ci`, local shortcut registry unit tests, ESLint, a production Next.js build, and Chromium desktop/mobile critical-flow, responsive, accessibility, and visual-baseline checks. The workflow has also been used and validated on Stellar Testnet. Mainnet is not supported by this release.

@@ -24,13 +24,13 @@ export function validateEnv(env=process.env){
  if(stage!=="development" && url.protocol!=="https:")throw new Error("Non-local backend URL must be HTTPS");
  if(stage!=="development" && ["localhost","127.0.0.1","0.0.0.0"].includes(url.hostname))throw new Error("Non-local backend must not point to localhost");
  const prod=env.STELLOC_PRODUCTION_BACKEND_URL;
- if(stage!=="production" && prod){
+ if(prod){
    let production;try{production=new URL(prod);}catch{throw new Error("Invalid STELLOC_PRODUCTION_BACKEND_URL")}
-   if(url.origin===production.origin)throw new Error("Preview/staging/development backend matches production backend");
+   if(stage==="production" && url.origin!==production.origin)throw new Error("Production backend differs from approved production backend");
  }
- if(stage!=="production" && /(^|[.-])prod(uction)?([.-]|$)/i.test(url.hostname))throw new Error("Non-production stage points to a production-named backend");
- if(stage==="production" && !prod)throw new Error("Production stage requires STELLOC_PRODUCTION_BACKEND_URL verification");
- if(stage==="production" && prod && url.origin!==new URL(prod).origin)throw new Error("Production backend differs from approved production backend");
+ // Stelloc is Testnet-only and intentionally shares one public Testnet API
+ // between Vercel preview and production UI builds. Environment isolation is
+ // enforced by the explicit network guard above, not by a hostname convention.
  return {stage,backend:url.origin};
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){

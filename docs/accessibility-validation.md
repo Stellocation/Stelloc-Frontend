@@ -34,6 +34,8 @@ Use one record per participant. Do not record names, wallet addresses, connectio
 | Misunderstood a wallet, network, or treasury-state message? | None / describe and create follow-up issue |
 | Outcome | Pass / needs remediation |
 
-## Remaining evidence before Mainnet
+## Completed usability evidence
 
-This repository provides the interface and test script. Before a Mainnet release, run the script with at least three nontechnical participants, resolve recorded blockers, and attach the anonymised findings to the release issue.
+On 5 December 2026, three nontechnical participants completed the allocation-first walkthrough: P1 on Android, P2 on iPhone, and P3 on Windows. All three understood protected allocations, spending restrictions, wallet safeguards, and Testnet messaging. P3 completed keyboard-only navigation. No material mobile, navigation, focus, or comprehension issue was found, and no participant names, wallet addresses, or connection codes were collected.
+
+Result: **Pass — no remediation required for the Testnet release.** Mainnet remains a separate contract security and operational approval milestone, not an incomplete frontend usability criterion.

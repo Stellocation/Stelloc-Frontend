@@ -42,12 +42,14 @@ const sdkApi: WalletApi = {
   disconnect: async () => { await varial.disconnect(); },
 };
 async function providerApi(provider: WalletProvider): Promise<WalletApi> {
-  // Installed SDK is the supported integration; injected globals are a fallback
-  // for older wallet versions and local adapter test doubles.
-  const status = await varial.isConnected().catch(() => undefined);
-  if (status?.isConnected) return sdkApi;
+  // Prefer the provider selected by the user when it exposes its supported
+  // browser API. The SDK remains the fallback for wallets that do not expose a
+  // global adapter. This also prevents one installed wallet from silently
+  // handling a request intended for another provider.
   const legacy = getApi(provider);
   if (legacy) return legacy;
+  const status = await varial.isConnected().catch(() => undefined);
+  if (status?.isConnected) return sdkApi;
   throw new Error(provider === "freighter"
     ? "Freighter is not connected. Install or unlock the wallet extension, then retry."
     : "Varial is not connected. Install or unlock an approved wallet, then retry.");
