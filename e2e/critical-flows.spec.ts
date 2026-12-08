@@ -1,9 +1,13 @@
 import { test, expect } from "@playwright/test";
 
 // All backend responses and wallet signatures are deterministic Testnet fakes.
-const account = "G" + "A".repeat(55);
+const account = "GAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYPSABOV";
+const approver = "GABAGBAFAYDQQCIKBMGA2DQPCAIREEYUCULBOGAZDINRYHI6D4QCDFBX";
+const recipient = "GABQIBIGA4EASCQLBQGQ4DYQCEJBGFAVCYLRQGI2DMOB2HQ7EAQSFXWN";
+const token = "CACAKBQHBAEQUCYMBUHA6EARCIJRIFIWC4MBSGQ3DQOR4HZAEERCHZXN";
 const hash = "a".repeat(64);
 test.beforeEach(async ({ page }) => {
+  let paymentEvidenceLoads = 0;
   await page.route("http://127.0.0.1:3000/**", async (route) => {
     const url = new URL(route.request().url());
     const headers = { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, POST, OPTIONS", "access-control-allow-headers": "content-type, authorization, x-stelloc-organization-id, idempotency-key" };
@@ -11,10 +15,26 @@ test.beforeEach(async ({ page }) => {
     if (url.pathname.endsWith("/transactions/submit")) {
       return route.fulfill({ headers, json: { transactionHash: hash, confirmationState: "pending", submissionStatus: "submitted" } });
     }
-    if (url.pathname.includes("/v1/audit/")) {
-      return route.fulfill({ headers, json: { events: [{ eventId: "mock-1", eventType: "AllocationCreated", ledger: 1234, ledgerClosedAt: "2026-12-01T12:00:00Z", transactionHash: hash, allocationId: "77", payload: { recipient: account } }] } });
+    if (url.pathname.includes("/v1/audit/payments/")) {
+      paymentEvidenceLoads += 1;
+      const events = [
+        { eventId: "payment-requested", eventType: "PaymentRequested", ledger: 1234, ledgerClosedAt: "2026-12-01T12:00:00Z", transactionHash: hash, allocationId: "77", paymentId: "12", payload: { recipient, amount: "20", reference: "b".repeat(64) } },
+        ...(paymentEvidenceLoads > 1 ? [{ eventId: "payment-approved", eventType: "PaymentApproved", ledger: 1235, ledgerClosedAt: "2026-12-01T12:00:05Z", transactionHash: hash, allocationId: "77", paymentId: "12", payload: { approver: account } }] : []),
+      ];
+      return route.fulfill({ headers, json: { events } });
     }
-    return route.fulfill({ headers, json: { transactionXdr: "MOCK_UNSIGNED_XDR", id: "mock-id" } });
+    if (url.pathname.includes("/v1/audit/allocations/")) {
+      return route.fulfill({ headers, json: { events: [{ eventId: "allocation-created", eventType: "AllocationCreated", ledger: 1233, ledgerClosedAt: "2026-12-01T11:59:55Z", transactionHash: hash, allocationId: "77", payload: { owner: recipient, approver: account, allowedRecipients: [recipient], perPaymentLimit: "100", expiresAtLedger: 999999, token } }] } });
+    }
+    if (url.pathname.endsWith("/organization/members")) {
+      const member = route.request().postDataJSON();
+      return route.fulfill({ headers, json: { member } });
+    }
+    if (url.pathname.endsWith("/organization/roles")) {
+      return route.fulfill({ headers, json: { granted: true } });
+    }
+    const body = route.request().postDataJSON();
+    return route.fulfill({ headers, json: { action: body.action, contractId: token, transactionXdr: "MOCK_UNSIGNED_XDR" } });
   });
   await page.goto("/");
 });
@@ -36,7 +56,7 @@ test("organisation onboarding never exposes the connection secret", async ({ pag
   await page.getByLabel("Organisation connection code").fill("PRIVATE_TEST_CODE");
   await page.getByLabel("Organisation ID").last().fill("team-one");
   await page.getByLabel("Person’s name").fill("Test Person");
-  await page.getByLabel("Stellar wallet address").fill("G" + "B".repeat(55));
+  await page.getByLabel("Stellar wallet address").fill(approver);
   await page.getByRole("button", { name: "Add this person" }).click();
   await expect(page.getByText(/team member was added/i)).toBeVisible();
   await expect(page.locator("body")).not.toContainText("PRIVATE_TEST_CODE");
@@ -67,11 +87,11 @@ test("allocation preparation and signed submission require explicit review", asy
   await page.getByLabel("Allocation number").fill("77");
   await page.getByLabel("Purpose label").fill("Clinic supplies");
   await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByLabel("Stellar token contract").fill("C" + "A".repeat(55));
-  await page.getByLabel("Allowed recipient wallets").fill("G" + "C".repeat(55));
+  await page.getByLabel("Stellar token contract").fill(token);
+  await page.getByLabel("Allowed recipient wallets").fill(recipient);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByLabel("Largest single payment").fill("100");
-  await page.getByLabel("Independent approver wallet").fill("G" + "B".repeat(55));
+  await page.getByLabel("Independent approver wallet").fill(approver);
   await page.getByLabel("Expiry ledger").fill("999999");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Prepare wallet transaction" }).click();
@@ -99,10 +119,10 @@ test("payment request requires a wallet and explicit signing review", async ({ p
   await page.goto("/payments");
   await connectTestWallet(page);
   await page.locator(".workspace-page > label input").fill("77");
-  await page.getByLabel("Allowed recipient wallet").fill("G" + "C".repeat(55));
-  await page.getByLabel("Amount (base units)").fill("20");
-  await page.getByLabel("Payment reference (64 hex characters)").fill("b".repeat(64));
-  await page.getByRole("button", { name: "Review payment request" }).click();
+  await page.getByLabel("Allowed recipient account").fill(recipient);
+  await page.getByLabel("Amount (token base units)").fill("20");
+  await page.getByLabel("Evidence reference (64 hexadecimal characters)").fill("b".repeat(64));
+  await page.getByRole("button", { name: "Check rules and review request" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("button", { name: "Confirm and sign" })).toBeDisabled();
   await page.getByRole("button", { name: "Go back" }).click();
@@ -113,10 +133,17 @@ test("approval and execution are distinct review operations", async ({ page }) =
   await page.goto("/approvals");
   await connectTestWallet(page);
   await page.getByLabel("Payment ID").fill("12");
-  await page.getByRole("button", { name: "Review approval" }).click();
+  await page.getByRole("button", { name: "Load confirmed request evidence" }).click();
+  await expect(page.getByText(/Request: found/)).toBeVisible();
+  await page.getByLabel(/Requester wallet/).fill(recipient);
+  await page.getByLabel("Approval reason or rejection note").fill("Verified against the allocation policy");
+  await page.getByLabel(/independently authorised approver wallet/).check();
+  await page.getByRole("button", { name: "Review approval (no transfer)" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Go back" }).click();
-  await page.getByRole("button", { name: "Review execution" }).click();
+  await page.getByRole("button", { name: "Load confirmed request evidence" }).click();
+  await expect(page.getByText(/Approval: confirmed event/)).toBeVisible();
+  await page.getByRole("button", { name: "Review separate execution" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
 

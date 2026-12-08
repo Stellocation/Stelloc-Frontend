@@ -4,8 +4,10 @@ import { connectWallet, type WalletProvider } from "./wallet";
 import { Button, Status } from "./ui";
 import { HelpShortcut } from "./help-shortcut";
 import { trackProductEvent } from "./analytics";
+import { useLocale } from "./i18n";
 
 export function WalletButton({ onConnected }: { onConnected(address: string): void }) {
+  const { t } = useLocale();
   const [provider, setProvider] = useState<WalletProvider>("freighter");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -14,7 +16,7 @@ export function WalletButton({ onConnected }: { onConnected(address: string): vo
     trackProductEvent("wallet_connect_clicked");
     setBusy(true); setError("");
     try { onConnected(await connectWallet(provider)); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Could not connect wallet."); }
+    catch { setError(t("walletError")); }
     finally { setBusy(false); }
   }
   return <div className="wallet-control">
@@ -24,6 +26,6 @@ export function WalletButton({ onConnected }: { onConnected(address: string): vo
       <option value="varial">Varial</option>
     </select></label>
     <Button className="wallet" onClick={connect} disabled={busy} aria-busy={busy}>{busy ? "Connecting…" : "Connect wallet"}</Button>
-    {error && <div className="error-note"><Status error>{error}</Status><Button variant="secondary" onClick={connect} disabled={busy}>Retry connection</Button><HelpShortcut topic="wallet-errors" label="How to fix wallet errors" /></div>}
+    {error && <div className="error-note"><Status error>{error}</Status><Button variant="secondary" onClick={connect} disabled={busy}>{t("walletRetry")}</Button><HelpShortcut topic="wallet-errors" label="How to fix wallet errors" /></div>}
   </div>;
 }

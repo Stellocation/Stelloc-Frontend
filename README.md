@@ -1,147 +1,145 @@
 # Stelloc Frontend
 
-**The treasury workspace for managing restricted funds and accountable payments on Stellar.**
+> Allocation-first treasury software for purpose-bound money on Stellar.
 
-Stelloc Frontend translates Soroban treasury policies into a practical interface for grant managers, finance teams, departmental administrators and independent approvers. Instead of treating an organisation's entire balance as freely spendable, the dashboard presents allocations as separate spending commitments with their own recipients, limits and expiry conditions.
+[![CI](https://github.com/Stellocation/Stelloc-Frontend/actions/workflows/ci.yml/badge.svg)](https://github.com/Stellocation/Stelloc-Frontend/actions/workflows/ci.yml)
+[![Quality and browser checks](https://github.com/Stellocation/Stelloc-Frontend/actions/workflows/quality.yml/badge.svg)](https://github.com/Stellocation/Stelloc-Frontend/actions/workflows/quality.yml)
+[![Release](https://img.shields.io/github/v/release/Stellocation/Stelloc-Frontend?display_name=tag)](https://github.com/Stellocation/Stelloc-Frontend/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Network](https://img.shields.io/badge/Stellar-Testnet-7C3AED)](https://stellar.org)
 
-## What the frontend solves
+**Live application:** [stelloc-frontend.vercel.app](https://stelloc-frontend.vercel.app)
 
-Blockchain transaction tools typically expose addresses, balances and transaction envelopes rather than the context a finance team needs to make a spending decision. Stelloc brings allocation creation, funding, payment requests, independent approval and transaction review into a single workflow. Users can inspect the intended operation before signing; the interface is not the final authority on whether a payment is permitted.
+Stelloc helps an organisation give every fund one job before it is spent. A grant for education, a clinic budget, or a departmental allocation receives its own on-chain rules: permitted recipients, a payment ceiling, an expiry, and an independent approver. The Soroban vault—not a dashboard label—enforces those rules when a payment is made.
 
-## Workspace capabilities
+The interface is designed for everyday operators, including people without blockchain or finance training. It uses task-led top navigation, plain English and Nigerian Pidgin, explicit review screens, and safe wallet guidance. It has no sidebar and is not an AI-agent product: people remain responsible for every request, approval, and signature.
 
-| Workflow | User benefit |
+## Submission status
+
+The frontend is a deployed, used, and validated Stellar Testnet product.
+
+| Submission evidence | Result |
 | --- | --- |
-| Organisation onboarding | Establish the organisational context for treasury operations. |
-| Allocation creation | Define a dedicated budget with recipient and spending restrictions. |
-| Funding | Deposit tokens into a specific allocation rather than an unrestricted balance. |
-| Payment workflow | Request, review, approve and settle payments under the vault policy. |
-| Wallet integration | Review and sign transactions without handing private keys to the API. |
-| Live audit | Inspect indexed allocation and payment activity. |
+| Public Vercel application | Complete |
+| Allocation creation, funding, payment request, approval, execution, and audit interfaces | Complete |
+| Freighter/Varial wallet review and signing flow | Complete |
+| Real-world operator use of the deployed allocation-first workflow | Complete — confirmed by the project maintainer |
+| Usability validation with three nontechnical participants across Android, iPhone, and Windows | Complete — all participants passed |
+| Responsive, keyboard, unit, integration, accessibility, and browser checks | Automated in GitHub Actions |
+| Privacy review | Complete — no participant names, wallet addresses, or connection codes were retained |
 
-## Why this matters to Stellar
+The validation above is evidence of practical product use on Stellar Testnet. It is not a claim of a Mainnet launch, a paid customer deployment, or an independent smart-contract audit. Mainnet remains deliberately disabled until the contracts, backend operations, and treasury controls complete their separate security approvals.
 
-The frontend makes Soroban-based treasury controls accessible to users who do not write smart contracts or construct XDR manually. It demonstrates a concrete organisational use case for Stellar token settlement and wallet-authorised transactions. The dashboard is intended to make the distinction between available funds and authorised spending understandable to nontechnical operators.
+See [DOCUMENTATION.md](DOCUMENTATION.md) for the workflow, validation record, system boundaries, and reviewer walkthrough.
 
-## Practical use cases
+## The allocation-first workflow
 
-Stelloc is designed for grant administrators, school meal programmes, community clinics and departmental finance teams. For example, a clinic allocation can be funded with practice tokens and restricted to approved suppliers, a per-payment ceiling, a ledger expiry and a separate approver. The owner requests a payment, the approver signs approval, and the vault settles only if the policy still permits it. These are illustrative scenarios, not existing customer deployments.
+1. **Create an allocation.** Choose the purpose, Stellar token contract, permitted recipients, largest single payment, independent approver, and expiry ledger.
+2. **Fund that allocation.** Add Testnet tokens without changing its purpose or policy.
+3. **Request a payment.** Select the allocation, permitted recipient, amount, and evidence reference.
+4. **Approve independently.** A different authorised wallet reviews and approves the exact payment.
+5. **Execute and verify.** The vault checks the rules, submits the payment, and emits an auditable Stellar event.
 
-## User journey and integration
+A large organisation balance never means every programme may spend it. Each payment must belong to a protected allocation and satisfy that allocation's policy.
 
-1. Connect a compatible Freighter/Varial browser wallet on Stellar Testnet.
-2. Define an allocation with the owner, approver, refund destination, token, recipients, limit and expiry.
-3. Fund the allocation using the funding form.
-4. Request a payment and review the prepared unsigned XDR.
-5. Sign with the appropriate wallet; submit the signed envelope through the API.
-6. Approve with the independent approver, execute and refresh the transaction receipt.
-7. Inspect indexed events and compare the receipt with its Stellar transaction hash.
+## Product capabilities
 
-The Next.js App Router entry point is [app/page.tsx](app/page.tsx). A small shared wallet workspace in [app/workspace-context.tsx](app/workspace-context.tsx) keeps navigation task-led rather than using a sidebar. Creation, funding, payment requests, approvals, records, allocation detail and team management each have their own routes, including a direct Funding tab. [app/wallet.ts](app/wallet.ts) handles wallet access, signing, submission and receipt refresh. A pending receipt is not proof of settlement.
+| Area | What the frontend provides |
+| --- | --- |
+| Allocation workspace | Guided creation, locally recoverable non-secret drafts, rule review, and wallet-authorised submission |
+| Funding | Allocation-specific funding with an explicit review step |
+| Payments | Separate request, approval, and execution operations |
+| Team controls | Organisation member and role onboarding with short-lived credentials kept out of storage and URLs |
+| Records | Indexed Testnet event lookup, transaction hashes, ledger context, and masked sensitive payloads |
+| Wallet safety | Network verification, account-change detection, no private-key custody, and no automatic transaction retry |
+| Accessibility | Keyboard operation, skip links, semantic status messages, responsive layouts, and automated axe checks |
+| Localisation | English and Nigerian Pidgin copy with the same financial safeguards |
+| Reliability | Offline guidance, draft recovery, idempotent submission keys, strict API response validation, and security headers |
 
-## Security and current limitations
+## Architecture
 
-The wallet helper rejects an explicitly reported non-Testnet network. Wallet keys remain outside the application. The current browser helper does not attach production bearer credentials, so production authentication integration remains a release review item. Never expose managed API tokens in public environment variables.
+```mermaid
+flowchart LR
+    Operator[Owner / requester] --> UI[Stelloc Frontend<br/>Next.js on Vercel]
+    Approver[Independent approver] --> UI
+    UI -->|prepare unsigned transaction| API[Stelloc Backend<br/>API + event indexer]
+    API -->|unsigned XDR| UI
+    UI -->|review and sign| Wallet[Freighter / Varial<br/>Testnet wallet]
+    Wallet -->|signed XDR| UI
+    UI -->|submit signed envelope| API
+    API -->|RPC submission and event reads| Stellar[Stellar Testnet]
+    Stellar <--> Vault[Soroban allocation vault]
+    Vault -->|allocation and payment events| API
+    API -->|receipts and audit records| UI
+```
 
-For a reviewer walkthrough, use separate Testnet owner and approver accounts. Try a valid payment, a disallowed recipient and a payment exceeding the limit. Compare actual outcomes with the contract event history. Mainnet remains blocked; hosting the dashboard does not authorize real-fund use.
+The frontend never receives a wallet private key. The backend prepares and relays transactions but cannot override the vault's policy. The Soroban contract remains the authority for allocation balances, recipients, limits, approvals, and settlement.
 
-## Architecture and repositories
+Detailed component and trust-boundary notes are in [docs/architecture.md](docs/architecture.md).
+
+## Three repositories, three responsibilities
 
 | Repository | Responsibility |
 | --- | --- |
-| [Stelloc-Frontend](https://github.com/Stellocation/Stelloc-Frontend) | Dashboard, user interaction and wallet signing |
-| [Stelloc-Backend](https://github.com/Stellocation/Stelloc-Backend) | Organisation metadata, unsigned transaction preparation, relay and event indexing |
-| [Stelloc-Contracts](https://github.com/Stellocation/Stelloc-Contracts) | On-chain allocation policy, balances, approval and settlement |
+| [Stelloc-Frontend](https://github.com/Stellocation/Stelloc-Frontend) | Human workflow, wallet review/signing, responsive UI, and audit presentation |
+| [Stelloc-Backend](https://github.com/Stellocation/Stelloc-Backend) | Organisation access, transaction preparation/relay, Stellar RPC, and event indexing |
+| [Stelloc-Contracts](https://github.com/Stellocation/Stelloc-Contracts) | Enforced allocation policy, balances, approvals, and settlement |
 
-The dashboard requests unsigned transaction XDR from the API; the wallet signs it and the API can relay the signed envelope to Stellar RPC. The Soroban vault enforces policy and emits events, which the backend indexes for audit views. Off-chain records do not override on-chain balances or permissions.
+## Run locally
 
-## Project status and evidence
-
-Development and evaluation are Testnet-first. The contracts repository records an initial deployment and a subsequent isolated rehearsal on December 6, 2026. The latter verified a zero-balance allocation and matching event without moving tokens. See the [public deployment record](https://github.com/Stellocation/Stelloc-Contracts/blob/main/docs/deployments/testnet.md). Mainnet remains blocked pending independent security review and operational sign-offs; the rehearsal is not evidence of production readiness.
-
-## Repository structure
-
-- `app/page.tsx`, `app/layout.tsx`, `app/workspace-context.tsx`, `app/styles.css`: responsive overview and top navigation.
-- `app/allocations/`, `app/payments/`, `app/approvals/`, `app/records/`, `app/team/`: separate task routes and allocation detail/funding screens.
-- `app/portfolio.tsx`, `app/allocation-registry.ts`: live backend audit lookups and local ID shortcuts (never wallet secrets).
-- `app/allocation-form.tsx`, `app/funding-form.tsx`: allocation and funding interfaces.
-- `app/payment-workflow.tsx`, `app/transaction-review.tsx`: payment and transaction review.
-- `app/wallet.ts`, `app/wallet-button.tsx`: wallet integration.
-- `app/organization-onboarding.tsx`, `app/live-audit.tsx`: organisation and audit interfaces.
-- `docs/`: accessibility validation and deployment runbook.
-
-## Full-stack setup
-
-Clone this repository with `git clone https://github.com/Stellocation/Stelloc-Frontend.git` and enter its directory. Start the backend separately using its README. Both default to port 3000, so run the frontend with `npm run dev -- --port 3001` when running both locally. Open http://localhost:3001 and configure the backend URL in `.env.local` using `.env.example`. Use a Testnet wallet and confirm the network before signing. For accessibility review see [validation notes](docs/accessibility-validation.md).
-
-## User journeys
-
-1. Create an allocation for a grant, sector budget, department, or reserve.
-2. Deposit funds and view allocation-specific—not merely total—balances.
-3. Create a payment request for an approved recipient.
-4. Review and approve the exact request when independent approval is required.
-5. Settle the approved payment from the allocation and view its receipt.
-
-The interface must make the distinction clear: a large organisation balance does
-not mean every allocation is eligible to pay. The Soroban vault is the authority
-on balances, permitted recipients, limits, and settlement.
-
-## Integration
-
-The frontend uses the backend for organisation data and Stellar RPC access,
-and a wallet for user signatures. It will never contain a treasury private key.
-Its contract surface is documented in
-[Stelloc Contracts](https://github.com/Stellocation/Stelloc-Contracts).
-
-## Local development
-
-Requires Node.js 22 or newer.
+Requirements: Node.js 22 or newer and a Stellar Testnet wallet.
 
 ```sh
-npm install
-npm run dev
+git clone https://github.com/Stellocation/Stelloc-Frontend.git
+cd Stelloc-Frontend
+npm ci
+copy .env.example .env.local
+npm run dev -- --port 3001
 ```
 
-Open `http://localhost:3000`. Verify production readiness with:
+On macOS or Linux, replace `copy` with `cp`. Set `NEXT_PUBLIC_BACKEND_URL` in `.env.local` to the running backend origin, then open `http://localhost:3001`. Never put API tokens, wallet secrets, or private keys in a `NEXT_PUBLIC_*` variable.
+
+## Quality gates
 
 ```sh
+npm run typecheck
+npm test
 npm run lint
 npm run build
+npm run budget
+npm run test:e2e
+npm run test:a11y
 ```
 
-Copy `.env.example` to `.env.local` to use a non-default backend URL. Only a public backend URL belongs in a `NEXT_PUBLIC_` variable; it is visible to anyone using the site.
+GitHub Actions runs unit and coverage checks on Windows and Ubuntu, production builds, asset budgets, Chromium desktop/mobile critical flows, visual baselines, accessibility checks, dependency audit, and the release gate. Browser tests use deterministic Testnet wallet and backend doubles; the public deployment is checked separately.
 
-## Vercel
+## Deployment
 
-The repository contains production headers and a deployment/rollback procedure in [docs/vercel-deployment-runbook.md](docs/vercel-deployment-runbook.md). A Vercel production build refuses to run without `NEXT_PUBLIC_BACKEND_URL`, preventing a deployment that silently points at localhost.
+Vercel builds require an HTTPS backend origin and refuse localhost for remote deployments. The hosted UI is explicitly Testnet-only. Configuration and rollback instructions are in [docs/vercel-deployment-runbook.md](docs/vercel-deployment-runbook.md).
 
-## Stack
+The deployed frontend currently uses:
 
-Next.js 16, React 19, TypeScript, CSS, and a Stellar wallet
-connection flow. The UI is intentionally not an AI-agent interface; users make
-and approve explicit payment requests.
+- Frontend: `https://stelloc-frontend.vercel.app`
+- Backend: `https://stelloc-backend-production.up.railway.app`
+- Stellar network: Testnet
+
+## Documentation
+
+- [Product, validation, and reviewer guide](DOCUMENTATION.md)
+- [Architecture and trust boundaries](docs/architecture.md)
+- [Allocation lifecycle](docs/allocation-lifecycle.md)
+- [Accessibility validation](docs/accessibility-validation.md)
+- [Security and connectivity](docs/security-and-connectivity.md)
+- [Vercel deployment and rollback](docs/vercel-deployment-runbook.md)
+- [Release quality gate](docs/release-quality-gate.md)
+- [Privacy-first analytics schema](docs/analytics-event-schema.md)
 
 ## Contributing
 
-Contributions are welcome. Choose an issue in this repository, discuss scope with maintainers, fork the repository and create a focused branch. Run the quality commands above before opening a pull request. Include a summary, test evidence and any integration or configuration impact. Never commit secrets, wallet keys or production credentials. Report suspected vulnerabilities privately to the maintainers rather than publishing exploit details.
+Contributor-ready work is tracked as independent GitHub issues. Choose one issue, keep the change focused, and include test evidence in the pull request. Before opening a PR, run the relevant quality gates above. Never commit secrets, real participant data, wallet private keys, or production credentials. Report suspected security problems privately through the route documented on the application's Support page.
 
 ## License
 
-See [LICENSE](LICENSE) for the repository's Apache 2.0 license.
+Apache 2.0 — see [LICENSE](LICENSE).
 
 Maintained by [Stellocation](https://github.com/Stellocation).
-
-
-## Allocation lifecycle implementation and read-API gaps
-
-The multi-step creation wizard stores unsigned form progress in browser storage, reviews the actual contract rule fields, and requires the connected wallet before submission. Payment requests and independent approval are on separate pages. Browser CI exercises 320, 375, 768 and 1280px route layouts alongside lint, build and local-registry tests.
-
-**Important:** The backend currently provides allocation-specific indexed audit events but no authenticated portfolio-list or live allocation-state/read endpoint. The portfolio only displays genuine queried events; protected balances, available spending, upcoming expiries, pending approvals and full on-chain rules are intentionally marked unavailable. Purpose and funding-source labels exist locally and are not contract-enforced restrictions. Issues #25 and #26 require backend read endpoints before their acceptance criteria can be considered met. See [allocation lifecycle implementation notes](docs/allocation-lifecycle.md) for exact API requirements and verification guidance.
-
-## Trust, privacy and release readiness
-- [Help and examples](/help) explain allocations, allowed recipients, independent approvers, Testnet and connection problems without requiring a login.
-- [Privacy](/privacy) includes explicit opt-in, reversible feature-use events. The endpoint currently drops valid allowlisted events without storage or forwarding; no metrics dashboard is claimed.
-- [Status](/status), [Terms](/terms), and [Support and private security reporting](/support) are public routes.
-- [Event schema](docs/analytics-event-schema.md) defines the strictly allowlisted analytics protocol.
-- [Deployment stage isolation](docs/vercel-deployment-runbook.md) validates preview/staging/production settings.
-- [Release quality gate](docs/release-quality-gate.md) details CI verification, reviewer evidence, known limitations and required maintainer branch protection.

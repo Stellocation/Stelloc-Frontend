@@ -4,13 +4,13 @@
 | Environment | VERCEL_ENV | NEXT_PUBLIC_APP_STAGE | BACKEND | Network |
 |---|---|---|---|---|
 | Local | unset | development | localhost:3000 allowed | testnet |
-| Preview | preview | preview | isolated HTTPS preview backend | testnet |
-| Staging preview | preview | staging | isolated HTTPS staging backend | testnet |
+| Preview | preview | preview | approved HTTPS Testnet backend | testnet |
+| Staging preview | preview | staging | approved HTTPS Testnet backend | testnet |
 | Production | production | production | approved HTTPS production backend | testnet |
 
-Set `NEXT_PUBLIC_BACKEND_URL` to a stage-specific **origin only**, not a path. For Preview and Staging, `STELLOC_PRODUCTION_BACKEND_URL` should contain the approved production backend origin (server-only) so the validator refuses accidental reuse. Production requires an exact match. Store no secrets in `NEXT_PUBLIC_*` and never deploy Mainnet contracts. Set `NEXT_PUBLIC_STELLAR_NETWORK=testnet` explicitly for all deployed stages.
+Set `NEXT_PUBLIC_BACKEND_URL` to an approved **origin only**, not a path. Stelloc is Testnet-only, so Preview and Production UI builds may share the same public Testnet API. `STELLOC_PRODUCTION_BACKEND_URL` is optional and, when set, verifies the Production origin exactly. Store no secrets in `NEXT_PUBLIC_*` and never deploy Mainnet contracts. Set `NEXT_PUBLIC_STELLAR_NETWORK=testnet` explicitly for Production.
 
-Run `npm run validate:env` before build. Invalid/missing public URLs, HTTP in deployed stages, wrong network, local backend on Vercel, or Preview configured as production fail the build. Isolation by hostname naming is a secondary check; maintainers MUST use separate backend credentials and database environments; a frontend build cannot guarantee database isolation.
+Run `npm run validate:env` before build. Invalid/missing public URLs, HTTP in deployed stages, a wrong network, local backend on Vercel, or Preview configured as Production fail the build. Backend credentials and database isolation remain backend responsibilities; a public hostname convention is not a security boundary.
 
 ## Preview verification
 1. Configure backend CORS for the preview frontend origin and confirm the backend's `/ready` response independently.
